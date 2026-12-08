@@ -1,5 +1,7 @@
 # Government E-Governance Service Management System
 
+[![CI](https://github.com/SameeulKhondokerJisan/egovernance-service-management-system/actions/workflows/ci.yml/badge.svg)](https://github.com/SameeulKhondokerJisan/egovernance-service-management-system/actions/workflows/ci.yml)
+
 ## Overview
 The Government E-Governance Service Management System is a console-based application written in C that simulates digital government services. The system allows administrators to manage citizen service requests, process tax records, and analyze tax data.
 
@@ -52,16 +54,19 @@ All system operations are logged including:
 | egov_users.dat | User authentication data |
 | egov_logs.txt | System activity logs |
 
-## Build and Run
+## Build and run
 
-Needs a C compiler (gcc or clang).
+Needs a C compiler (gcc or clang) and make.
 
 ```bash
-gcc egovernance_system.c -o egovernance_system -lm
+make            # builds ./egovernance_system with -std=c11 -Wall -Wextra -Wpedantic
 ./egovernance_system
+make test       # smoke test: wrong password, invalid menu input, normal exit
 ```
 
-On macOS, `-lm` is optional. The program creates its `.dat` data files and log file on first run.
+Without make: `gcc -std=c11 -O2 egovernance_system.c -o egovernance_system -lm`. The program creates its `.dat` data files and its log file on first run.
+
+Every entry is read as a whole line and checked, so typing a letter where a number is expected asks again instead of looping forever. GitHub Actions builds the program with gcc and clang, with warnings treated as errors, and runs the smoke test on every push and pull request.
 
 ## Project Report
 
@@ -73,6 +78,8 @@ Created automatically on first run.
 
 Username: admin  
 Password: admin123
+
+The password is stored as a djb2 hash, which is fine for a classroom exercise but not for real accounts; change the default password before using the program with real data.
 
 ## Program Menu
 

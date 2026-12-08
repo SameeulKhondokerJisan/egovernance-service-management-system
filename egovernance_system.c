@@ -1,8 +1,62 @@
 #include <stdio.h>
+#include <limits.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <math.h>
+
+
+/* ===================== INPUT HELPERS ===================== */
+/* Every read takes one whole line, so a wrong entry cannot leave text behind for the next prompt.
+   At the end of input (Ctrl+D, or a closed pipe) the program exits instead of looping. */
+
+static void read_line(char *buf, size_t size) {
+    if (!fgets(buf, (int)size, stdin)) {
+        printf("\n");
+        exit(EXIT_SUCCESS);
+    }
+    size_t len = strcspn(buf, "\n");
+    if (buf[len] == '\n') {
+        buf[len] = '\0';
+    } else {
+        int c; /* line longer than the buffer: drop the rest of it */
+        while ((c = getchar()) != '\n' && c != EOF) {
+        }
+    }
+}
+
+static void read_int(int *out) {
+    char buf[64];
+    for (;;) {
+        char *end;
+        read_line(buf, sizeof(buf));
+        errno = 0;
+        long v = strtol(buf, &end, 10);
+        while (*end == ' ' || *end == '\t') end++;
+        if (end != buf && *end == '\0' && errno == 0 && v >= INT_MIN && v <= INT_MAX) {
+            *out = (int)v;
+            return;
+        }
+        printf("Please enter a whole number: ");
+    }
+}
+
+static void read_float(float *out) {
+    char buf[64];
+    for (;;) {
+        char *end;
+        read_line(buf, sizeof(buf));
+        errno = 0;
+        float v = strtof(buf, &end);
+        while (*end == ' ' || *end == '\t') end++;
+        if (end != buf && *end == '\0' && errno == 0) {
+            *out = v;
+            return;
+        }
+        printf("Please enter a number: ");
+    }
+}
 
 /* =========================================================
    GOVERNMENT E-GOVERNANCE SERVICE MANAGEMENT SYSTEM
@@ -52,25 +106,33 @@ void logActivity(const char *msg) {
 
 /* ===================== AUTH ===================== */
 
-void initializeAdmin() {
+void initializeAdmin(void) {
     FILE *fp = fopen("egov_users.dat", "rb");
     if (fp) { fclose(fp); return; }
 
     fp = fopen("egov_users.dat", "wb");
+
+    if (!fp) {
+
+        perror("Cannot create egov_users.dat");
+
+        exit(EXIT_FAILURE);
+
+    }
     User admin = {1, "admin", hashPassword("admin123")};
     fwrite(&admin, sizeof(User), 1, fp);
     fclose(fp);
 }
 
-int login() {
+int login(void) {
     char username[30], password[30];
     unsigned long hash;
     User u;
 
     printf("Username: ");
-    scanf("%s", username);
+    read_line(username, sizeof(username));
     printf("Password: ");
-    scanf("%s", password);
+    read_line(password, sizeof(password));
 
     hash = hashPassword(password);
 
@@ -92,23 +154,23 @@ int login() {
 
 /* ===================== SERVICE REQUEST ===================== */
 
-void submitRequest() {
+void submitRequest(void) {
     FILE *fp = fopen("service_requests.dat", "ab");
     if (!fp) return;
 
     ServiceRequest sr;
-    printf("Citizen ID: "); scanf("%d", &sr.citizen_id);
-    printf("Name: "); scanf(" %[^\n]", sr.name);
-    printf("Address: "); scanf(" %[^\n]", sr.address);
-    printf("Service Type: "); scanf(" %[^\n]", sr.service_type);
-    strcpy(sr.status, "Pending");
+    printf("Citizen ID: "); read_int(&sr.citizen_id);
+    printf("Name: "); read_line(sr.name, sizeof(sr.name));
+    printf("Address: "); read_line(sr.address, sizeof(sr.address));
+    printf("Service Type: "); read_line(sr.service_type, sizeof(sr.service_type));
+    snprintf(sr.status, sizeof(sr.status), "%s", "Pending");
 
     fwrite(&sr, sizeof(ServiceRequest), 1, fp);
     fclose(fp);
     logActivity("Service request submitted.");
 }
 
-void viewRequests() {
+void viewRequests(void) {
     FILE *fp = fopen("service_requests.dat", "rb");
     if (!fp) return;
 
@@ -121,7 +183,7 @@ void viewRequests() {
     fclose(fp);
 }
 
-void updateRequestStatus() {
+void updateRequestStatus(void) {
     FILE *fp = fopen("service_requests.dat", "rb+");
     if (!fp) return;
 
@@ -129,12 +191,12 @@ void updateRequestStatus() {
     char new_status[20];
     ServiceRequest sr;
 
-    printf("Citizen ID: "); scanf("%d", &id);
-    printf("New Status (Approved/Rejected): "); scanf("%s", new_status);
+    printf("Citizen ID: "); read_int(&id);
+    printf("New Status (Approved/Rejected): "); read_line(new_status, sizeof(new_status));
 
     while (fread(&sr, sizeof(ServiceRequest), 1, fp)) {
         if (sr.citizen_id == id) {
-            strcpy(sr.status, new_status);
+            snprintf(sr.status, sizeof(sr.status), "%s", new_status);
             fseek(fp, -sizeof(ServiceRequest), SEEK_CUR);
             fwrite(&sr, sizeof(ServiceRequest), 1, fp);
             printf("Status updated.\n");
@@ -148,14 +210,14 @@ void updateRequestStatus() {
 
 /* ===================== TAX MODULE ===================== */
 
-void calculateTax() {
+void calculateTax(void) {
     FILE *fp = fopen("tax_records.dat", "ab");
     if (!fp) return;
 
     TaxRecord tr;
-    printf("Tax Record ID: "); scanf("%d", &tr.tax_id);
-    printf("Citizen ID: "); scanf("%d", &tr.citizen_id);
-    printf("Annual Income: "); scanf("%f", &tr.income);
+    printf("Tax Record ID: "); read_int(&tr.tax_id);
+    printf("Citizen ID: "); read_int(&tr.citizen_id);
+    printf("Annual Income: "); read_float(&tr.income);
 
     tr.tax_amount = tr.income * 0.15;
 
@@ -168,7 +230,7 @@ void calculateTax() {
 
 /* ===================== ANALYTICS ===================== */
 
-void taxAnalytics() {
+void taxAnalytics(void) {
     FILE *fp = fopen("tax_records.dat", "rb");
     if (!fp) return;
 
@@ -208,7 +270,7 @@ void taxAnalytics() {
 
 /* ===================== MAIN ===================== */
 
-int main() {
+int main(void) {
     initializeAdmin();
 
     printf("=== E-GOVERNANCE SERVICE SYSTEM ===\n");
@@ -225,7 +287,7 @@ int main() {
         printf("5.Tax Analytics\n");
         printf("6.Exit\n");
         printf("Choice: ");
-        scanf("%d", &choice);
+        read_int(&choice);
 
         switch (choice) {
             case 1: submitRequest(); break;
